@@ -27,6 +27,12 @@ jobs:
           import json, os
           from pathlib import Path
           page = (Path(os.environ["RUNNER_TEMP"]) / "map.html").read_text(encoding="utf-8")
+          # Exclude the source host's per-request script from the exported page.
+          from re import sub
+          def portable_script(match):
+              script = match.group()
+              return "" if "/cdn-cgi/challenge-platform/" in script and "window.__CF$cv$params" in script else script
+          page = sub(r"<script\b[^>]*>[\s\S]*?</script>", portable_script, page)
           payload = page.split("window.__SCHOOL_MAP_EMBEDDED_DATA__ = ", 1)[1]
           data, _ = json.JSONDecoder().raw_decode(payload)
           features = data["data/schools.geojson"]["features"]
