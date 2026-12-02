@@ -1,0 +1,52 @@
+name: Sync school map
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    paths:
+      - '.github/workflows/sync-map.yml'
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: sync-school-map
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and verify published map
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 'https://northern-schools-map-saif.osamaalsqry.chatgpt.site/' -o "$RUNNER_TEMP/map.html"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          page = (Path(os.environ["RUNNER_TEMP"]) / "map.html").read_text(encoding="utf-8")
+          payload = page.split("window.__SCHOOL_MAP_EMBEDDED_DATA__ = ", 1)[1]
+          data, _ = json.JSONDecoder().raw_decode(payload)
+          features = data["data/schools.geojson"]["features"]
+          total = data["data/meta.json"]["summary"]["mapped_building_sites"]
+          if not features or len(features) != total or "</html>" not in page.lower():
+              raise ValueError("Incomplete school map")
+          Path("index.html").write_text(page, encoding="utf-8")
+          PY
+      - name: Update GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! git diff --quiet -- index.html; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add index.html
+            git commit -m 'Update published school map'
+            git push origin HEAD:main
+          fi
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.commit + " " + .status' || true)
+          if [[ "$latest" != "$(git rev-parse HEAD) built" ]]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+          fi
