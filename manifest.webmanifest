@@ -1,0 +1,44 @@
+{
+  "id": "./",
+  "name": "TBC - خارطة مدارس الحدود الشمالية",
+  "short_name": "TBC",
+  "description": "تطبيق تشغيلي لعرض مدارس ومباني منطقة الحدود الشمالية مع الفلاتر والمشرفين والمقاولين.",
+  "lang": "ar-SA",
+  "dir": "rtl",
+  "start_url": "./?source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#f6f8fb",
+  "theme_color": "#17202a",
+  "categories": [
+    "education",
+    "productivity",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "icons/tbc-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/tbc-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/tbc-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
