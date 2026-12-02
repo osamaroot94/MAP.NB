@@ -33,6 +33,7 @@ jobs:
               script = match.group()
               return "" if "/cdn-cgi/challenge-platform/" in script and "window.__CF$cv$params" in script else script
           page = sub(r"<script\b[^>]*>[\s\S]*?</script>", portable_script, page)
+          page = page.replace('serviceWorker.register("/sw.js")', 'serviceWorker.register("./sw.js")')
           payload = page.split("window.__SCHOOL_MAP_EMBEDDED_DATA__ = ", 1)[1]
           data, _ = json.JSONDecoder().raw_decode(payload)
           features = data["data/schools.geojson"]["features"]
@@ -41,14 +42,39 @@ jobs:
               raise ValueError("Incomplete school map")
           Path("index.html").write_text(page, encoding="utf-8")
           PY
+      - name: Prepare mobile installation files
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          base = "https://northern-schools-map-saif.osamaalsqry.chatgpt.site/"
+          def download(path):
+              return subprocess.check_output(["curl", "-fsSL", "--retry", "3", "--max-time", "45", base + path])
+          manifest = json.loads(download("manifest.webmanifest"))
+          manifest.update(id="./", scope="./", start_url="./?source=pwa", display="standalone")
+          Path("icons").mkdir(exist_ok=True)
+          files = {"icons/tbc-apple-touch-icon.png", "icons/tbc-favicon-32.png"}
+          for icon in manifest["icons"]:
+              path = icon["src"].lstrip("/")
+              if not path.startswith("icons/") or ".." in path or not path.endswith(".png"):
+                  raise ValueError("Unexpected icon path")
+              icon["src"] = path
+              files.add(path)
+          for path in sorted(files):
+              image = download(path)
+              if not image.startswith(bytes.fromhex("89504e470d0a1a0a")):
+                  raise ValueError("Expected a PNG icon")
+              Path(path).write_bytes(image)
+          Path("manifest.webmanifest").write_text(json.dumps(manifest, indent=2, ensure_ascii=False)+"\n", encoding="utf8")
+          PY
       - name: Update GitHub Pages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! git diff --quiet -- index.html; then
+          git add index.html manifest.webmanifest icons/
+          if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add index.html
             git commit -m 'Update published school map'
             git push origin HEAD:main
           fi
